@@ -77,7 +77,7 @@ footer{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(249,251
  <div class="card kpi"><div class="label">Te queda hoy</div><div id="todayLeft" class="value good">0,00 €</div><div id="todayInfo" class="small"></div></div>
  <div class="card kpi"><div class="label">Te queda este mes</div><div id="monthLeft" class="value good">0,00 €</div><div id="monthInfo" class="small"></div></div>
  <div class="card kpi"><div class="label">Esta semana</div><div id="weekLeft" class="value good">0,00 €</div><div id="weekInfo" class="small"></div></div>
- <div class="card kpi"><div class="label">Ahorro estimado</div><div id="savingEst" class="value good">0,00 €</div><div id="savingInfo" class="small"></div></div>
+ <div class="card kpi"><div class="label">Ahorro estimado fin de mes</div><div id="savingEst" class="value good">0,00 €</div><div id="savingInfo" class="small"></div></div>
  <div class="card full"><div class="small">Uso del presupuesto variable</div><div class="progress"><div id="progress" class="bar"></div></div><div id="progressText" class="small"></div></div>
 </div>
 
@@ -294,11 +294,14 @@ var APP=(function(){
   var spent=totalSpent(),monthLeft=cfg.variable-spent,ts=todaySpent();
   var dailyStart=Math.max(0,(monthLeft+ts)/daysRemaining()),todayLeft=dailyStart-ts;
   var wi=weekIndex(new Date().getDate()),wl=(cfg.weeks[wi]||0)-weekSpent(wi);
-  var saving=cfg.income-fixedSum()-spent;
+  var saving=Math.min(
+    cfg.savingTarget,
+    cfg.income-fixedSum()-spent
+  );
   $("todayLeft").textContent=euro(todayLeft);$("todayInfo").textContent="Gastado hoy: "+euro(ts)+" · límite de hoy: "+euro(dailyStart);
   $("monthLeft").textContent=euro(monthLeft);$("monthInfo").textContent="Gastado: "+euro(spent)+" de "+euro(cfg.variable);
   $("weekLeft").textContent=euro(wl);$("weekInfo").textContent="Gastado semana "+(wi+1)+": "+euro(weekSpent(wi));
-  $("savingEst").textContent=euro(saving);$("savingInfo").textContent="Mínimo protegido: "+euro(cfg.savingTarget);
+  $("savingEst").textContent=euro(saving);$("savingInfo").textContent=totalSpent()<=cfg.variable?"Objetivo protegido: "+euro(cfg.savingTarget):"Has superado el presupuesto variable";
   $("savingBadge").textContent="AHORRO ≥ "+Math.round(cfg.savingTarget)+" €";
   $("progress").style.width=Math.min(100,Math.max(0,cfg.variable?spent/cfg.variable*100:100))+"%";
   $("progressText").textContent=euro(spent)+" gastados · "+euro(monthLeft)+" disponibles";
