@@ -1,16 +1,26 @@
-MI PRESUPUESTO - GASTOS FIJOS LIBRES
+MI PRESUPUESTO - PANEL DE CONTROL COMPLETO
 
-- Todos los gastos fijos son editables.
-- Todos los gastos fijos se pueden eliminar con ×.
-- Puedes añadir tantos gastos fijos como necesites.
-- La lista inicial sugerida contiene:
-  ALQUILER, CASA, GARAJE, TRASTERO, SEGUROS, SEGURO COCHE,
-  SEGURO MEDICO, ENTRENAMIENTO, GIMNASIO, PANDERETA, FUTBOL,
-  PLATAFORMAS, APPLE y AMAZON.
-- Puedes restaurar las sugerencias eliminadas sin borrar tus movimientos.
-- Los cambios afectan solo al mes seleccionado.
-- Se conserva la base estable de datos `mi_presupuesto_data`.
-- Las actualizaciones no cambian esa clave y siguen preservando el histórico.
+El panel superior muestra:
+- Ingreso mensual
+- Gastos fijos
+- Ahorro estimado
+- Gasto mensual
+- Gasto semanal
+- Gasto diario
 
-ACTUALIZACIÓN EN GITHUB PAGES
+Debajo se mantienen:
+- Te queda hoy
+- Te queda esta semana
+- Te queda este mes
+- Ahorro estimado
+- Gráficos y categorías
+- Gastos fijos editables, añadibles y eliminables
+- Configuración independiente por mes
+- Copia de seguridad
+
+IMPORTANTE:
+La clave estable `mi_presupuesto_data` NO cambia.
+Esta actualización conserva el histórico existente.
+
+PARA GITHUB:
 Sustituye index.html y sw.js, haz Commit changes y espera 1-2 minutos.
