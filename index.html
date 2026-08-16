@@ -44,7 +44,7 @@ footer{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(249,251
 <body>
 <noscript><div style="margin:12px;padding:14px;border-radius:14px;background:#fdeeee;color:#a33131;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif;font-weight:700">Abre esta aplicación en Safari para que funcionen los botones.</div></noscript>
 <div class="app">
-<header><div><h1>Mi Presupuesto</h1><div class="sub">Control mensual · datos protegidos · v9</div></div><div id="savingBadge" class="badge">AHORRO ≥ 400 €</div></header>
+<header><div><h1>Mi Presupuesto</h1><div class="sub">Control mensual · datos protegidos · v10</div></div><div id="savingBadge" class="badge">AHORRO ≥ 400 €</div></header>
 <div class="safe">🔒 <b>Datos persistentes:</b> esta versión conserva una única base de datos local estable. Las próximas actualizaciones cambian la app, no tus movimientos. También importa una sola vez los datos guardados por las versiones anteriores.</div>
 <div class="monthbar"><button type="button" onclick="APP.shiftMonth(-1)">‹</button><input id="monthPicker" type="month" onchange="APP.changeMonth(this.value)"><button type="button" onclick="APP.shiftMonth(1)">›</button></div>
 <div id="status" class="status">✓ Todo bajo control</div>
@@ -126,33 +126,64 @@ Cada fila es independiente. Puedes <b>cambiar el nombre</b>, <b>cambiar el impor
 <script>
 window.onerror=function(msg,src,line){var s=document.getElementById("status");if(s){s.className="status bad";s.textContent="Error interno: "+msg+" · línea "+line}return false};
 var APP=(function(){"use strict";
-var DATA_KEY="mi_presupuesto_data";var SCHEMA_VERSION=5;
+var DATA_KEY="mi_presupuesto_data";var SCHEMA_VERSION=6;
 var DEFAULT_FIXED=[
-{name:"ALQUILER",amount:0},
-{name:"CASA",amount:0},
-{name:"GARAJE",amount:0},
-{name:"TRASTERO",amount:0},
-{name:"SEGUROS",amount:0},
-{name:"SEGURO COCHE",amount:0},
-{name:"SEGURO MEDICO",amount:0},
-{name:"ENTRENAMIENTO",amount:0},
-{name:"GIMNASIO",amount:0},
-{name:"PANDERETA",amount:0},
-{name:"FUTBOL",amount:0},
-{name:"PLATAFORMAS",amount:0},
-{name:"APPLE",amount:0},
-{name:"AMAZON",amount:0}
+{name:"Piso",amount:175},
+{name:"Garaje",amount:75},
+{name:"Coche",amount:80},
+{name:"DKV",amount:75},
+{name:"DP",amount:40},
+{name:"Fútbol",amount:20},
+{name:"Pandereta",amount:20},
+{name:"Apple",amount:5},
+{name:"Amazon",amount:5},
+{name:"Cristina",amount:120}
 ];
-var WEIGHTS={"Gasolina":80,"Supermercado / comida":160,"Ocio / cafés / restaurantes":60,"Compras / cuidado personal":25,"Peajes / aparcamiento / otros":25,"Imprevistos":35};
+var WEIGHTS={"Gasolina":80,"Supermercado / comida":145,"Ocio / cafés / restaurantes":50,"Compras / cuidado personal":20,"Peajes / aparcamiento / otros":20,"Imprevistos":35};
+var SAFETY_MARGIN=35;
 var store=null,storageName="Memoria temporal",mem={};try{localStorage.setItem("__mp_test","1");localStorage.removeItem("__mp_test");store=localStorage;storageName="Guardado permanente en Safari"}catch(e){try{sessionStorage.setItem("__mp_test","1");sessionStorage.removeItem("__mp_test");store=sessionStorage;storageName="Guardado durante esta sesión"}catch(x){}}
 var state={schemaVersion:SCHEMA_VERSION,meta:{},defaults:{income:1400,savingTarget:400,fixed:clone(DEFAULT_FIXED)},months:{}};var selectedMonth=currentMonthKey();
 function $(id){return document.getElementById(id)}function clone(x){return JSON.parse(JSON.stringify(x))}function getRaw(k){try{return store?store.getItem(k):(mem[k]||null)}catch(e){return mem[k]||null}}function setRaw(k,v){try{if(store)store.setItem(k,v);else mem[k]=v;return true}catch(e){mem[k]=v;return false}}function num(v){return parseFloat(String(v==null?"":v).trim().replace(",","."))}function euro(v){return Number(v||0).toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2})+" €"}function pad(n){return String(n).padStart(2,"0")}function currentMonthKey(){var d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)}function monthOfDate(s){return String(s||"").slice(0,7)}function today(){var d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}function dOf(s){return new Date(s+"T12:00:00")}function monthDate(k){var p=k.split("-");return new Date(Number(p[0]),Number(p[1])-1,1)}function monthLabel(k){return monthDate(k).toLocaleDateString("es-ES",{month:"long",year:"numeric"}).replace(/^./,function(c){return c.toUpperCase()})}function esc(s){return String(s||"").replace(/[&<>"']/g,function(m){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]})}
-function fixedSum(m){return (m.fixed||[]).reduce(function(a,x){return a+Number(x.amount||0)},0)}function variable(m){return Math.max(0,Number(m.income||0)-fixedSum(m)-Number(m.savingTarget||0))}function catBudgets(m){var v=variable(m),o={};Object.keys(WEIGHTS).forEach(function(k){o[k]=v*(WEIGHTS[k]/385)});return o}function weekBudgets(m){var v=variable(m);return [80/385,80/385,80/385,80/385,65/385].map(function(p){return v*p})}
+function fixedSum(m){return (m.fixed||[]).reduce(function(a,x){return a+Number(x.amount||0)},0)}function safetyMargin(m){
+ var room=Math.max(0,Number(m.income||0)-fixedSum(m)-Number(m.savingTarget||0));
+ return Math.min(SAFETY_MARGIN,room)
+}
+function variable(m){
+ return Math.max(0,Number(m.income||0)-fixedSum(m)-Number(m.savingTarget||0)-safetyMargin(m))
+}
+function catBudgets(m){
+ var v=variable(m),o={};
+ Object.keys(WEIGHTS).forEach(function(k){o[k]=v*(WEIGHTS[k]/350)});
+ return o
+}
+function weekBudgets(m){
+ var v=variable(m);
+ return [80/350,80/350,80/350,80/350,30/350].map(function(p){return v*p})
+}
 function blankMonth(base){base=base||state.defaults;return {income:Number(base.income||1400),savingTarget:Number(base.savingTarget||400),fixed:clone(base.fixed||DEFAULT_FIXED),expenses:[]}}function previousExisting(k){var keys=Object.keys(state.months).filter(function(x){return x<k}).sort();return keys.length?state.months[keys[keys.length-1]]:null}function ensureMonth(k){if(!state.months[k]){state.months[k]=blankMonth(previousExisting(k)||state.defaults);saveState()}return state.months[k]}
 function normalizeExpense(x,k){var a=Number(x.amount||x.importe||0),date=x.date||x.fecha||(k+"-01");return {id:x.id||("legacy-"+Date.now()+"-"+Math.floor(Math.random()*99999)),category:x.category||x.categoria||"Ocio / cafés / restaurantes",amount:isFinite(a)?a:0,desc:x.desc||x.description||x.descripcion||x.category||"Gasto",date:date}}function sig(x){return [x.date,Number(x.amount||0).toFixed(2),x.category||"",x.desc||""].join("|")}function mergeExpenses(target,incoming,k){var seen={};target.forEach(function(x){seen[sig(x)]=1});incoming.forEach(function(x){var n=normalizeExpense(x,k),s=sig(n);if(!seen[s]){target.push(n);seen[s]=1}})}
 function migrateLegacyOnce(){if(state.meta&&state.meta.legacyImported)return;var cfg=null;["budget_config_v3","presupuesto_laura_config"].some(function(k){try{var r=getRaw(k);if(r){cfg=JSON.parse(r);return true}}catch(e){}return false});if(cfg){if(Number(cfg.income)>0)state.defaults.income=Number(cfg.income);if(Number(cfg.savingTarget)>=0)state.defaults.savingTarget=Number(cfg.savingTarget);if(Array.isArray(cfg.fixed)&&cfg.fixed.length)state.defaults.fixed=cfg.fixed.map(function(x){return {name:String(x.name||"Gasto fijo"),amount:Number(x.amount||0)}})}
 if(store){var keys=[];try{for(var i=0;i<store.length;i++)keys.push(store.key(i))}catch(e){}keys.forEach(function(k){var m=k&&k.match(/^budget_expenses_(\d{4})_(\d{1,2})$/),p=k&&k.match(/^presupuesto_laura_(\d{4})_(\d{1,2})$/),hit=m||p;if(!hit)return;var mk=hit[1]+"-"+pad(hit[2]);try{var arr=JSON.parse(getRaw(k)||"[]");if(!Array.isArray(arr))return;var mm=state.months[mk]||blankMonth(state.defaults);mergeExpenses(mm.expenses,arr,mk);state.months[mk]=mm}catch(e){}})}state.meta=state.meta||{};state.meta.legacyImported=true;state.meta.legacyImportedAt=new Date().toISOString()}
-function loadState(){try{var r=getRaw(DATA_KEY);if(r){var p=JSON.parse(r);if(p&&p.months&&p.defaults)state=p}}catch(e){}state.schemaVersion=state.schemaVersion||SCHEMA_VERSION;state.meta=state.meta||{};state.defaults=state.defaults||{income:1400,savingTarget:400,fixed:clone(DEFAULT_FIXED)};state.months=state.months||{};migrateLegacyOnce();ensureMonth(currentMonthKey());saveState()}function saveState(){state.schemaVersion=SCHEMA_VERSION;setRaw(DATA_KEY,JSON.stringify(state))}
+function applyRealStudyOnce(){
+ var profile="estudio-real-1400-400-v1";
+ state.meta=state.meta||{};
+ if(state.meta.realStudyProfile===profile)return;
+
+ state.defaults={income:1400,savingTarget:400,fixed:clone(DEFAULT_FIXED)};
+
+ var k=currentMonthKey();
+ var m=state.months[k]||blankMonth(state.defaults);
+ var oldExpenses=Array.isArray(m.expenses)?m.expenses:[];
+ m.income=1400;
+ m.savingTarget=400;
+ m.fixed=clone(DEFAULT_FIXED);
+ m.expenses=oldExpenses;
+ state.months[k]=m;
+
+ state.meta.realStudyProfile=profile;
+ state.meta.safetyMargin=SAFETY_MARGIN;
+}
+function loadState(){try{var r=getRaw(DATA_KEY);if(r){var p=JSON.parse(r);if(p&&p.months&&p.defaults)state=p}}catch(e){}state.schemaVersion=state.schemaVersion||SCHEMA_VERSION;state.meta=state.meta||{};state.defaults=state.defaults||{income:1400,savingTarget:400,fixed:clone(DEFAULT_FIXED)};state.months=state.months||{};migrateLegacyOnce();applyRealStudyOnce();ensureMonth(currentMonthKey());saveState()}function saveState(){state.schemaVersion=SCHEMA_VERSION;setRaw(DATA_KEY,JSON.stringify(state))}
 function toast(msg){var t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(window.__t);window.__t=setTimeout(function(){t.classList.remove("show")},1500)}function saved(){var x=$("saveMsg");x.classList.add("show");clearTimeout(window.__s);window.__s=setTimeout(function(){x.classList.remove("show")},1600)}function spent(m){return (m.expenses||[]).reduce(function(a,x){return a+Number(x.amount||0)},0)}function todaySpent(m){if(selectedMonth!==currentMonthKey())return 0;var t=today();return m.expenses.filter(function(x){return x.date===t}).reduce(function(a,x){return a+Number(x.amount||0)},0)}function wi(day){return Math.min(4,Math.floor((day-1)/7))}function weekSpent(m,i){return m.expenses.filter(function(x){return wi(dOf(x.date).getDate())===i}).reduce(function(a,x){return a+Number(x.amount||0)},0)}function dim(){var d=monthDate(selectedMonth);return new Date(d.getFullYear(),d.getMonth()+1,0).getDate()}function remainingDays(){var cur=currentMonthKey();if(selectedMonth<cur)return 0;if(selectedMonth>cur)return dim();return Math.max(1,dim()-new Date().getDate()+1)}
 function infer(s){var t=String(s||"").toLowerCase(),rules=[["Gasolina",["gasolina","repsol","cepsa","galp","bp","combustible"]],["Supermercado / comida",["mercadona","lidl","carrefour","aldi","gadis","froiz","eroski","super","compra"]],["Ocio / cafés / restaurantes",["café","cafe","caña","cerveza","bar","copa","cena","restaurante","tapas","cine","ocio"]],["Compras / cuidado personal",["ropa","zara","primark","perfume","peluquer","maquillaje","personal"]],["Peajes / aparcamiento / otros",["peaje","parking","aparcamiento","autopista"]],["Imprevistos",["imprevisto","farmacia","reparación","reparacion"]]];for(var i=0;i<rules.length;i++)for(var j=0;j<rules[i][1].length;j++)if(t.indexOf(rules[i][1][j])>=0)return rules[i][0];return "Ocio / cafés / restaurantes"}
 function defaultDate(){return selectedMonth===currentMonthKey()?today():selectedMonth+"-01"}function addExpense(cat,amount,desc,date){amount=Number(amount);if(!isFinite(amount)||amount<=0){toast("Importe no válido");return false}var mk=monthOfDate(date)||selectedMonth,m=ensureMonth(mk);m.expenses.unshift({id:Date.now()+Math.floor(Math.random()*10000),category:cat,amount:amount,desc:desc||cat,date:date});saveState();if(mk!==selectedMonth)selectedMonth=mk;renderAll();saved();toast("✓ "+(desc||cat)+" · "+euro(amount));return true}
@@ -177,7 +208,7 @@ function renderDashboard(){
  $("dashSaving").textContent=euro(saving);
  $("dashSavingSub").textContent="Objetivo: "+euro(m.savingTarget);
  $("dashMonthSpent").textContent=euro(sp);
- $("dashMonthSpentSub").textContent="Variable disponible: "+euro(Math.max(0,vb-sp));
+ $("dashMonthSpentSub").textContent="Variable disponible: "+euro(Math.max(0,vb-sp))+" · margen protegido "+euro(safetyMargin(m));
 
  if(selectedMonth===currentMonthKey()){
    var idx=wi(new Date().getDate());
@@ -217,7 +248,7 @@ function renderSummary(){var m=ensureMonth(selectedMonth),sp=spent(m),vb=variabl
 $("todayLeft").textContent=selectedMonth<currentMonthKey()?"—":euro(tl);$("todayInfo").textContent=selectedMonth===currentMonthKey()?"Gastado hoy: "+euro(ts)+" · límite de hoy: "+euro(daily):(selectedMonth>currentMonthKey()?"Disponible medio/día: "+euro(daily):"Mes cerrado");$("monthLeft").textContent=euro(ml);$("monthInfo").textContent="Gastado: "+euro(sp)+" de "+euro(vb);$("weekLeft").textContent=selectedMonth===currentMonthKey()?euro(wl):"—";$("weekInfo").textContent=selectedMonth===currentMonthKey()?"Gastado semana "+(idx+1)+": "+euro(weekSpent(m,idx)):"Solo se calcula en el mes actual";$("savingEst").textContent=euro(saving);$("savingInfo").textContent=sp<=vb?"Objetivo protegido: "+euro(m.savingTarget):"Has superado el presupuesto variable";$("savingBadge").textContent="AHORRO ≥ "+Math.round(m.savingTarget)+" €";$("progress").style.width=Math.min(100,Math.max(0,vb?sp/vb*100:100))+"%";$("progressText").textContent=euro(sp)+" gastados · "+euro(ml)+" disponibles";tone($("todayLeft"),tl,3);tone($("monthLeft"),ml,50);if(selectedMonth===currentMonthKey())tone($("weekLeft"),wl,12);tone($("savingEst"),saving-m.savingTarget,1);var st=$("status");if(rawSaving<m.savingTarget){st.className="status bad";st.textContent="⚠️ El ahorro objetivo está en riesgo: faltan "+euro(m.savingTarget-rawSaving)}else if(selectedMonth===currentMonthKey()&&wl<0){st.className="status warn";st.textContent="🟡 Exceso semanal de "+euro(Math.abs(wl))}else{st.className="status";st.textContent="✓ "+monthLabel(selectedMonth)+": quedan "+euro(ml)+" de presupuesto variable."}}
 function renderCats(){var m=ensureMonth(selectedMonth),b=catBudgets(m),s={};Object.keys(b).forEach(function(k){s[k]=0});m.expenses.forEach(function(x){s[x.category]=(s[x.category]||0)+Number(x.amount||0)});$("categories").innerHTML=Object.keys(b).map(function(k){var g=s[k]||0,l=b[k]-g,c=l<0?"badText":l<10?"warnText":"good";return '<div class="catrow"><div><b>'+esc(k)+'</b><div class="small">Gastado '+euro(g)+' de '+euro(b[k])+'</div></div><div class="'+c+'" style="text-align:right"><b>'+euro(l)+'</b><div class="small">restante</div></div></div>'}).join("")}
 function renderList(){var m=ensureMonth(selectedMonth);if(!m.expenses.length){$("expenseList").innerHTML='<div class="card small">Todavía no hay gastos registrados en '+esc(monthLabel(selectedMonth))+'.</div>';return}$("expenseList").innerHTML=m.expenses.slice().sort(function(a,b){return String(b.date).localeCompare(String(a.date))}).slice(0,60).map(function(x){return '<div class="item"><div><div class="itemName">'+esc(x.desc)+'<span class="pill">'+esc(x.category)+'</span></div><div class="meta">'+dOf(x.date).toLocaleDateString("es-ES")+'</div></div><div><div class="amt">'+euro(x.amount)+'</div><button type="button" class="secondary danger" style="min-height:30px;padding:3px 7px;margin-top:4px;font-size:11px" onclick="APP.removeExpense(\''+String(x.id)+'\')">Borrar</button></div></div>'}).join("")}
-function renderConfig(){var m=ensureMonth(selectedMonth);$("cfgIncome").value=String(m.income).replace(".",",");$("cfgSaving").value=String(m.savingTarget).replace(".",",");$("fixedTotal").textContent=euro(fixedSum(m));$("fixedRows").innerHTML=(m.fixed||[]).map(function(x,i){return '<div class="fixedRow"><input id="fn'+i+'" value="'+esc(x.name)+'"><input id="fa'+i+'" inputmode="decimal" value="'+String(Number(x.amount).toFixed(2)).replace(".",",")+'"><button type="button" class="icon" onclick="APP.removeFixed('+i+')">×</button></div>'}).join("");$("variableInfo").innerHTML="Presupuesto variable de este mes: <b>"+euro(variable(m))+"</b> = ingreso "+euro(m.income)+" − gastos fijos "+euro(fixedSum(m))+" − ahorro "+euro(m.savingTarget);$("configMonthName").textContent=monthLabel(selectedMonth)}
+function renderConfig(){var m=ensureMonth(selectedMonth);$("cfgIncome").value=String(m.income).replace(".",",");$("cfgSaving").value=String(m.savingTarget).replace(".",",");$("fixedTotal").textContent=euro(fixedSum(m));$("fixedRows").innerHTML=(m.fixed||[]).map(function(x,i){return '<div class="fixedRow"><input id="fn'+i+'" value="'+esc(x.name)+'"><input id="fa'+i+'" inputmode="decimal" value="'+String(Number(x.amount).toFixed(2)).replace(".",",")+'"><button type="button" class="icon" onclick="APP.removeFixed('+i+')">×</button></div>'}).join("");$("variableInfo").innerHTML="Presupuesto variable de este mes: <b>"+euro(variable(m))+"</b> = ingreso "+euro(m.income)+" − gastos fijos "+euro(fixedSum(m))+" − ahorro "+euro(m.savingTarget)+" − margen "+euro(safetyMargin(m));$("configMonthName").textContent=monthLabel(selectedMonth)}
 function readFixed(){var m=ensureMonth(selectedMonth),a=[];for(var i=0;i<m.fixed.length;i++){var n=$("fn"+i),v=$("fa"+i);if(n&&v){var name=n.value.trim(),amount=num(v.value);if(name&&isFinite(amount)&&amount>=0)a.push({name:name,amount:amount})}}return a}function syncConfigDraft(){var m=ensureMonth(selectedMonth),inc=num($("cfgIncome").value),sav=num($("cfgSaving").value);if(isFinite(inc)&&inc>0)m.income=inc;if(isFinite(sav)&&sav>=0)m.savingTarget=sav;m.fixed=readFixed();return m}function saveMonthConfig(){var inc=num($("cfgIncome").value),sav=num($("cfgSaving").value);if(!isFinite(inc)||inc<=0){toast("Sueldo no válido");return}if(!isFinite(sav)||sav<0){toast("Ahorro no válido");return}var m=syncConfigDraft();if(selectedMonth===currentMonthKey())state.defaults={income:m.income,savingTarget:m.savingTarget,fixed:clone(m.fixed)};saveState();renderAll();toast("✓ Configuración de "+monthLabel(selectedMonth)+" guardada")}function addFixed(){var m=syncConfigDraft(),name=$("newFixedName").value.trim(),a=num($("newFixedAmount").value);if(!name){toast("Escribe el nombre");return}if(!isFinite(a)||a<0){toast("Importe no válido");return}m.fixed.push({name:name,amount:a});$("newFixedName").value="";$("newFixedAmount").value="";saveState();renderAll();toast("Gasto fijo añadido")}function removeFixed(i){
  var m=syncConfigDraft();
  if(i<0||i>=m.fixed.length)return;
@@ -229,7 +260,7 @@ function readFixed(){var m=ensureMonth(selectedMonth),a=[];for(var i=0;i<m.fixed
  toast("Gasto fijo eliminado")
 }function restoreFixedSuggestions(){
  var m=syncConfigDraft();
- var suggestions=["ALQUILER","CASA","GARAJE","TRASTERO","SEGUROS","SEGURO COCHE","SEGURO MEDICO","ENTRENAMIENTO","GIMNASIO","PANDERETA","FUTBOL","PLATAFORMAS","APPLE","AMAZON"];
+ var suggestions=["Piso","Garaje","Coche","DKV","DP","Fútbol","Pandereta","Apple","Amazon","Cristina"];
  var existing={};
  m.fixed.forEach(function(x){existing[String(x.name||"").trim().toUpperCase()]=1});
  suggestions.forEach(function(name){
@@ -262,7 +293,7 @@ function renderAll(){
  safeRender("lista de gastos",renderList);
  safeRender("fecha",syncDate);
  try{renderCharts()}catch(e){console.error("Gráficos",e)}
- if($("storageInfo"))$("storageInfo").textContent=storageName+" · base estable: "+DATA_KEY+" · datos v"+state.schemaVersion+" · app v9"
+ if($("storageInfo"))$("storageInfo").textContent=storageName+" · base estable: "+DATA_KEY+" · datos v"+state.schemaVersion+" · app v10"
 }
 async function share(blob,name){try{var f=new File([blob],name,{type:blob.type});if(navigator.share&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Mi Presupuesto"});return}}catch(e){if(e&&e.name==="AbortError")return}try{var u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},1000)}catch(e){toast("No se pudo exportar")}}function exportCSV(){var m=ensureMonth(selectedMonth),rows=[["Fecha","Categoría","Descripción","Importe"]].concat(m.expenses.map(function(x){return [x.date,x.category,x.desc,Number(x.amount).toFixed(2).replace(".",",")]})),csv=rows.map(function(r){return r.map(function(v){return '"'+String(v).replace(/"/g,'""')+'"'}).join(";")}).join("\n");share(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),"gastos_"+selectedMonth+".csv")}function backupAll(){share(new Blob([JSON.stringify(state,null,2)],{type:"application/json"}),"mi_presupuesto_copia_completa.json")}function restoreAll(input){var f=input.files&&input.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var a=JSON.parse(r.result);if(!a||!a.months||!a.defaults)throw 0;if(!confirm("¿Restaurar esta copia completa? Sustituirá la base local actual por la copia seleccionada."))return;state=a;state.meta=state.meta||{};state.meta.legacyImported=true;saveState();selectedMonth=currentMonthKey();ensureMonth(selectedMonth);renderAll();toast("Copia restaurada")}catch(e){toast("Archivo no válido")}};r.readAsText(f);input.value=""}function focusSmart(){$("smartInput").focus();window.scrollTo({top:$("smartInput").getBoundingClientRect().top+window.pageYOffset-70,behavior:"smooth"})}function startVoice(){var SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){toast("Dictado no disponible");return}try{var r=new SR();r.lang="es-ES";r.onresult=function(e){$("smartInput").value=e.results[0][0].transcript;toast("Dictado listo")};r.onerror=function(){toast("No pude usar el micrófono")};r.start();toast("Escuchando…")}catch(e){toast("No pude iniciar el micrófono")}}
 function init(){loadState();ensureMonth(selectedMonth);$("manualDate").value=defaultDate();$("smartInput").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();registerSmart()}});renderAll();window.addEventListener("pagehide",saveState);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden")saveState()})}
